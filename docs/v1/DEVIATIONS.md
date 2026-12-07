@@ -84,6 +84,7 @@ acceptance tests).
 **v1 deviation:** none of it is built. The event log and command layer are shaped so adding it is additive (acceptance test 6).
 **Closure:** v1.1.
 
+
 ---
 
 ## Enforcement

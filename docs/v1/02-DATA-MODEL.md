@@ -133,6 +133,13 @@ This schema supports both, so no migration is needed either way:
 `sample_set_id` NULL. If it already rolls up across units, populate `sample_sets`
 from day one. **Action:** check the trigger and record the answer here.
 
+(## RESOLVED — D-1: Per-result vs per-lot verdict
+
+**Decision:** Per-unit verdict only for v1-foodlab.
+**Implementation:** `mod_food_lab_results.verdict` is computed per unit against m/M limits. The `mod_food_lab_sample_sets` table exists but remains empty in v1. `mod_food_lab_samples.sample_set_id` stays `NULL`. Lot-level ICMSF decisions (n samples, c max) are deferred to v1.1.
+**Rationale:** The legacy `calculate_compliance` trigger source is unavailable. The documented default (per-unit only) covers the core lab workflow, unblocks v1-foodlab, and requires no schema changes. Test 15 will validate against published ICMSF plan specifications rather than legacy parity.
+**Closure:** v1.1 (User app milestone, when lot-level rollup is implemented).)
+
 ## RESOLVED — offline account bootstrap (ADR-023)
 
 `local_accounts.password_hash` lives in **`admin_state.db`** (device-level),
