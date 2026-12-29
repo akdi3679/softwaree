@@ -13,20 +13,25 @@ allow-list expanded, recovery ceremony aligned with ADR-022
 
 2. Welcome screen — one paragraph, one button: "Create your lab".
 
-3. **Local signup — works offline, no Cloud needed:**
-   - Email
-   - Password (Argon2id, 64 MB memory cost)
-   - Admin last name
-   - Lab name (business name)
-   - Vertical: Food (only option in v1)
-   
-   The password is an **app-unlock gate only**. It is stored as a hash in
-   `admin_state.db` → `local_accounts` (device-level, never in `project.db`,
-   never in backups). It derives **no encryption key**.
+3. **Signup — online required (ADR-025):**
+   - Email + password (≥15 characters, no composition rules, leaked-password
+     check; Argon2id 64 MB server-side). Cloud emails a 6-digit code
+     (HMAC-stored, 10 min, 5 attempts, single use); entering it verifies the email.
+   - The app then asks for a **local unlock code** — a separate device secret,
+     never the account password. Stored only as an Argon2id hash in
+     `admin_state.db` → `local_accounts`. It gates the app UI and derives no key.
+     Optional Windows Hello / Touch ID may replace typing it.
+   - The account password is **never stored on the device**.
+   - Admin last name, lab name, vertical: Food (only option in v1).
 
+   
 4. **Device identity and key custody (per ADR-022):**
-   - App generates an **Ed25519 signing keypair** (identity, signatures).
-   - App generates an **X25519 encryption keypair** (receives wrapped keys).
+      - Per account on this PC, **three** keypairs (ADR-025):
+     • **P-256 session key** — DPoP proofs / token binding. TPM non-exportable
+       when available, else OS keychain; protection level recorded honestly.
+     • **Ed25519 signing key** — identity, signatures.
+     • **X25519 encryption key** — receives wrapped keys.
+   - Key names include the account id.
    - Both private keys stored in the OS keychain. Non-exportable where the
      platform allows it.
    - **Project Master Key** = random 32 bytes, stored in the OS keychain.
@@ -50,12 +55,10 @@ allow-list expanded, recovery ceremony aligned with ADR-022
    Nothing is inserted directly: locks 1 and 10 apply to project creation too. Settings defaults and reference data are **not** created here (step 8).
 
 6. **Cloud registration — async, retryable, never blocking:**
-   - `POST /v1/accounts` (email + password)
-   - **`POST /v1/accounts/mfa/enroll` — mandatory second factor**
-     (TOTP or WebAuthn). Cloud refuses to issue certificates without it.
-   - `POST /v1/devices/register` (both public keys + signed challenge)
-   - `POST /v1/projects` (metadata only: business_type, admin_last_name,
-     business_name — no business data). Response includes the project's
+      - `POST /v1/accounts` → `POST /v1/accounts/verify-email` (code)
+   - `POST /v1/devices/register` (three public keys + key_protection + signed challenge)
+   - `POST /v1/projects` (metadata only) → returns the Escrow public key
+   - New-PC alert email. **No TOTP/WebAuthn enrolment in v1** (ADR-025; v1.1).
      **Escrow public key** for per-backup wrapping.
    - **There is no `POST /v1/projects/{id}/escrow` endpoint.** The escrow
      public key comes from `POST /v1/projects` (registration) or
@@ -64,20 +67,15 @@ allow-list expanded, recovery ceremony aligned with ADR-022
    - The app continues whether or not these succeed; retries in background.
    - Owner side: a row appears in `/ops/signups` and an email is sent.
 
-7. **Plan screen:**
-   - One plan: **Plan 1+ (Solo Cloud) — 149 TND / month**, 14-day free trial
-   - "Start trial" or "Subscribe now"
-   - Starting the trial or subscribing calls `POST /v1/projects/{id}/activate`, which returns the signed licence, the licence certificate and the Admin authority certificate (the Escrow public key was returned at registration in step 6).
-
-   > **OPEN DECISION D-3 — payment provider.**
-   > Stripe does not settle TND. Options: (a) bill EUR/USD via Stripe,
-   > (b) Tunisian PSP (Konnect / Paymee / Flouci).
-   > Verify whether the chosen PSP supports **recurring** charges. If it
-   > only supports one-shot payments, v1 uses **prepaid periods + manual
-   > renewal**, which fits the license TTL model with no design change.
-   > The payment provider is an **interface** (big-doc ADR-014 / 03-STACK §A.1);
-   > the provider choice stays open.
-
+7. **Plan screen — no trial (ADR-025, D-6):**
+   - Plan 1+ (Solo Cloud) — **149 TND / month** (display price; charged in
+     USD/EUR equivalent via Paddle).
+   - The project stays a **draft** until payment: opening it shows the paywall.
+   - Checkout opens in the **system browser** (Paddle). The app never sees card data.
+   - Webhook → `paid_through` set → app polls "Confirming payment" →
+     `POST /v1/projects/{id}/activate` returns the signed licence and certificates.
+   - **D-3 CLOSED: Paddle** (merchant of record). See ADR-021 amendment.
+   
 8. **Module request and verification:**
    - `GET /v1/modules/food-lab/versions/{v}/package`
    - Cloud issues the bundle only if trial active or subscription paid.
@@ -110,7 +108,8 @@ allow-list expanded, recovery ceremony aligned with ADR-022
 
 ## Daily use
 
-- Open app → password → keychain unwrap → `project.db` opens → dashboard
+- Open app → **local unlock code (or Windows Hello)** → keychain → `project.db` opens → dashboard
+  (no account password, no Cloud contact)
 - Create sample → assign tests → record results → ICMSF verdict →
   generate report → sign → print/PDF
 - Every write goes through `commands/*.rs`

@@ -12,12 +12,13 @@ This file records **which keys from the big-doc hierarchy are active in v1** and
 
 | Key | Generation | Custody | v1 use |
 |---|---|---|---|
-| **Device Signing Key** (Ed25519) | First launch | OS keychain | Identity, bundle `device_bind` verification, audit signatures |
-| **Device Encryption Key** (X25519) | First launch | OS keychain | Unwraps module Content Keys; receives transfer bundles |
+| **Device Signing Key** (Ed25519) | Signup / first sign-in (per account; names include account id) | OS keychain | Identity, bundle `device_bind` verification, audit signatures |
+| **Device Encryption Key** (X25519) | Signup / first sign-in (per account; names include account id) | OS keychain | Unwraps module Content Keys; receives transfer bundles |
 | **Project Master Key** | Project creation | OS keychain | Wraps `keys/keyring.enc` |
 | **Project DB Key** | Project creation | Inside keyring | SQLCipher key for `project.db`. **Random 32 bytes. Never derived from a signing key.** |
 | **Backup Key** | Per backup | Random 32 B, wrapped to Cloud Escrow public key | AES-256-GCM archive encryption |
 | **Backup Passphrase Wrapping Key** | At backup time, from a customer passphrase (Argon2id → HKDF) | Never stored, never escrowed | Wraps the Backup Key of a **local-only backup** ("take local backup", Phase 7) |
+| **Device Session Key** (P-256) | Signup / first sign-in on this PC | TPM non-exportable if present, else OS keychain | DPoP proofs, token binding (`cnf.jkt`). Protection recorded in `devices.key_protection`. |
 
 ---
 
@@ -35,15 +36,15 @@ The keyring file format reserves `null` slots for the deferred keys from day one
 
 ---
 
-## The password boundary (D-2, resolved)
-
-**The password is required to open the app. The password derives no data key.**
-
-- Password → Argon2id (64 MB) → authenticates the session. Hash stored in `admin_state.db` → `local_accounts` (device-level, never in project backups).
-- OS keychain → Project Master Key → keyring → Project DB Key.
-- **Two independent mechanisms:** the password gates the UI, the keychain holds the keys. Password guessing never yields a key. A process running as the same OS user can read the keychain (THREAT-MODEL A16).
-- **There is no password-wrapped keyring copy.** A thief with the disk cannot brute-force the password offline to reach the keys (big-doc ADR-022 §3).
-
+## The password boundary (amended by ADR-025)
+- **Account password:** Cloud authentication only (≥15 chars). Never stored on
+  the device. Derives nothing.
+- **Local unlock code:** a separate device secret chosen at signup. Argon2id
+  hash in `admin_state.db` → `local_accounts`. Gates the app UI; derives no key;
+  never sent to the Cloud. Windows Hello / Touch ID optional.
+- OS keychain → Project Master Key → keyring → Project DB Key (unchanged).
+- No password-wrapped keyring copy exists. A16 residual unchanged: a process
+  running as the same OS user can read the keychain.
 ---
 
 ## Escrow model (corrected)

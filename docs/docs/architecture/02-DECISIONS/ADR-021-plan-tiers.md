@@ -131,3 +131,17 @@ The v1 acceptance tests (specifically Test #8: "laptop died" recovery) depend en
 - [ ] Plan 4 manual backup #11 in a month → refused; local backup still works
 - [ ] Downgrade Plan 4 → Plan 3 with 12 Users → 10 active, 2 read-only, zero deletions
 - [ ] Cloud audit snapshot expires at the plan window; local chain intact
+
+## Amendment 2026-12-30 (per ADR-025)
+- **D-3 CLOSED: Paddle** (merchant of record; Stripe unavailable for TN).
+  Plans keep TND as display price; checkout charges the USD/EUR equivalent.
+  A `plan_id → paddle_price_id` mapping table lives in Cloud config.
+  The `paymentProvider` trait stays for a future TND-local PSP.
+- **No trial (D-6).** Checkout never creates a trial subscription.
+  Subscription states: `pending | active | past_due | canceled`.
+  Project states: `draft → active → grace(14d) → read-only`.
+  **The 14-day offline GRACE is unchanged** (the 44-day test below stands).
+- **Webhooks:** HMAC verified over the raw body; deduped via
+  `billing_events.provider_event_id UNIQUE`; older events ignored;
+  matched on `subscriptions.provider_subscription_id` (never the internal id);
+  sets `paid_through`.

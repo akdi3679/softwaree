@@ -291,3 +291,21 @@ The rendered string is **generated from the deployment's `approvals_required`** 
 - [ ] Escrow key rotation → an archive wrapped to the old public key still recoverable
 - [ ] Mode switch affects future backups only, and the UI says so
 - [ ] Recovery code rotation → old archives still need the old code
+
+
+## Amendment 2026-12-30 (per ADR-025)
+- Generated key types: **8 → 9**. Added: **Device Session Key** (P-256,
+  per account per device). TPM non-exportable when available; else OS
+  keychain with protection recorded. Used only for DPoP proofs — never
+  signing business data, never key agreement.
+- Devices generate **three** keypairs per account at signup / first sign-in
+  (was: two at first launch). Key names include the account id.
+- §3 boundary: the account password is Cloud-only and never stored on the
+  device. A separate **local unlock code** (Argon2id hash, `local_accounts`)
+  gates the UI and derives nothing.
+- Recovery re-auth = verified email code (v1). Solo-approval hardware key
+  deferred to Phase 7; interim = staff email-code re-auth + 24 h delay +
+  alert (DEVIATIONS §10).
+- **Unchanged, restated:** backups are encrypted client-side; the Cloud never
+  receives plaintext data or an unwrapped key. Escrow release only via the
+  isolated recovery service + HSM ceremony.

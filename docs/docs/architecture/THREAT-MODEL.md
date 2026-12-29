@@ -216,3 +216,21 @@ Stating non-goals is part of the model. A threat model that claims everything pr
 - Relay abuse and metering policy under sustained attack.
 - Written incident-response runbook with customer-notification timelines.
 - App-updater key rotation drill (verify dual-signature transition works end-to-end).
+
+
+
+
+## Amendment 2026-12-30 (per ADR-025)
+- **A3:** second factor = verified email code + device-key proof (TOTP/WebAuthn
+  → v1.1). Recovery re-auth likewise; solo hardware key → Phase 7 (§10).
+- **A10 residual grows (disclosed):** staff second factor is an email code, not
+  a hardware key, until Phase 7. A compromised staff mailbox + password is the
+  interim risk; 24 h delay, alerts and audit still bind.
+- **A16 wording:** "app password" → **local unlock code**. Optional Windows
+  Hello per unlock is offered now; residual unchanged.
+- **New A17 — Stolen access token:** mitigated by `cnf.jkt` binding + DPoP
+  proof on every call (signature, method, URL, ±60 s, single-use jti, token
+  hash). Residual: none for replay on another machine; a same-machine malware
+  process falls under A16.
+- **Open items +=** `proof_ids` expiry cleanup job; `security_events` retention
+  (180 d proposed); rate-limit tuning per email + IP.

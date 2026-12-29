@@ -14,13 +14,12 @@ documented manual run, not a claim.
 
 ## Platform correctness
 
-1. **Offline start.** Local signup, key generation and first project creation
-   work with no network. The Cloud is never required to create the project or
-   open it. **The food-lab module requires one online activation** — v1-foodlab
-   ships no embedded bootstrap bundles. This is a documented, deliberate
-   deviation from big-doc ADR-023, recorded in `v1/DEVIATIONS.md`. Until
-   activation the shell runs and the project is readable; module pages show
-   "Activate to begin", and export of anything already present still works.
+1. **Online signup, offline work.** Signup, email verification, device
+   registration and project creation require network (ADR-025). Afterwards,
+   opening the app (local unlock code), all local work, and export function
+   with no network. The food-lab module requires one online activation
+   (DEVIATIONS §1); until then module pages show "Activate to begin" and
+   export of anything present still works.
 
 2. **Atomic quintuple.** Creating a sample in the UI produces exactly
    1 sample row + 1 event + 1 audit entry + 1 outbox row + 1 command_log
@@ -53,7 +52,7 @@ documented manual run, not a claim.
 8. **Restore into a fresh DB.** `restore_from_backup` on an empty database
    reproduces the snapshot state with an intact audit chain. **The
    erasure ledger is re-applied before the project becomes writable.**
-   Then run the full "laptop dies" flow: new device, 2FA, 48-hour wait,
+   Then run the full "laptop dies" flow: new device, verified email code, 48-hour wait,
    alerts, quorum approval, HSM re-wraps Backup Key to new device's
    X25519 key, download, restore, re-issued bundles. A test-only config may shorten the 48-hour wait on a non-production Cloud; the production build must refuse it.
    
@@ -67,10 +66,10 @@ documented manual run, not a claim.
 
 11. **Recovery ceremony gating.** Initiate recovery with only one staff
     approval → action blocked. Initiate and approve as the same person →
-    refused. Initiate without 2FA → refused. Before 48 hours elapsed →
+    refused. Initiate without a verified email code → refused. Before 48 hours elapsed →
     blocked. Customer clicks the cancel link in the alert email → action
     aborted and audited. Solo-owner mode (`approvals_required = 1`) →
-    requires hardware key, 24-hour delay, and alert; cannot be bypassed.
+    requires staff email-code re-auth, 24-hour delay, and alert (hardware key arrives Phase 7 — DEVIATIONS §10); cannot be bypassed.
 
 ## Payment gate
 
@@ -145,7 +144,7 @@ documented manual run, not a claim.
 21. **Export in every licence state.** The Admin can export the full
     project (JSON + CSV + PDF) in each of: active licence, grace period,
     read-only (post-grace), restricted mode (critical-update deadline
-    passed), unactivated (no licence row yet; bootstrap bundles are deferred — DEVIATIONS §1), and licence-expired. The export
+    passed), draft/unpaid (paywall on open; export still works — D-6) and unactivated (no licence row yet — DEVIATIONS §1), and licence-expired. The export
     is identical in content across all states. Principle 14 verified.
 
 ## Replay and event integrity
@@ -171,8 +170,15 @@ documented manual run, not a claim.
 
 27. **Corbeille lifecycle.** Delete a draft report → tombstone written and live row removed through an event; restore → row returns through an event; delete a company that has samples → refused; lower the licence-carried quota in a fixture → oldest tombstone evicted through `tombstone.purged`; try to delete a result or a signed report → refused. Rebuild-and-diff still matches.
 
-28. **Activation gate.** Before activation: module pages show "Activate to begin", the module's `initialise` command has not run (no reference data exists), export works. Activation requires a verified second factor. After activation and module install: `initialise` has emitted the seed events, and test 6 still passes.
+28. **Activation gate.** Before activation: module pages show "Activate to begin", the module's `initialise` command has not run (no reference data exists), export works. Activation requires payment (no trial — D-6) and a verified email code. After activation and module install: `initialise` has emitted the seed events, and test 6 still passes.
 
+29. **Token binding.** An access token copied to a second machine is refused
+    (DPoP proof fails: wrong key, replayed jti, wrong htm/htu, stale iat, or
+    wrong token hash). A revoked device receives no token and no silent refresh.
+30. **Local unlock boundary.** Wrong unlock code → app stays locked. The
+    account password appears nowhere on disk (CI grep of admin_state.db schema
+    and keychain entries). The unlock code never leaves the device. Copied app
+    data on a second PC cannot unlock: keychain absent → sign-in required.
 
 ## The gate
 

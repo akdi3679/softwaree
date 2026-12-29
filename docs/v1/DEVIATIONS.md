@@ -12,9 +12,9 @@ a clear path to closure in v1.1 or later milestones.
 standard modules, allowing 30 days of fully functional offline use before
 activation.
 **v1 deviation:** v1-foodlab ships **no embedded bootstrap bundles**. The
-food-lab module requires one online activation. Local signup, key generation
-and project creation still work with no network; the shell runs and the
-project is readable, but module pages show "Activate to begin".
+food-lab module requires one online activation. Signup and project creation are online (ADR-025, C2). Opening the app, all
+local work, and export work offline; module pages show "Activate to begin"
+until the one online activation.
 **Why:** Simplifies the v1 release and installer. The bundle format and
 bootstrap rules are fully defined in ADR-007/023 so enabling it later is a
 packaging change, not a format change.
@@ -84,7 +84,25 @@ acceptance tests).
 **v1 deviation:** none of it is built. The event log and command layer are shaped so adding it is additive (acceptance test 6).
 **Closure:** v1.1.
 
+## 9. Free trial (ADR-014 §2.1)
+**Big doc rule:** 14-day free trial before payment.
+**v1 deviation:** **no trial** (D-6). Projects stay `draft` (paywall on open,
+export allowed) until paid. The 14-day offline **grace after expiry** is
+unchanged — grace is not a trial.
+**Closure:** later milestone if commercially desired; state machine already
+supports inserting `trial` between draft and active.
 
+## 10. Staff hardware keys (ADR-013)
+**Big doc rule:** hardware-key staff auth; solo approval requires a hardware key.
+**v1 deviation:** staff login = password + **verified email code**; solo
+approval = email-code re-auth + 24 h delay + customer alert. Disclosed in
+THREAT-MODEL A10.
+**Closure:** Phase 7 (hardware keys), before recovery service ships.
+
+## 11. TOTP / WebAuthn second factor (ADR-010)
+**v1 deviation:** email code is the possession factor. Customer TOTP/WebAuthn
+endpoints removed; UI enrolment screens not shipped.
+**Closure:** v1.1 (passkeys preferred, TOTP fallback).
 ---
 
 ## Enforcement

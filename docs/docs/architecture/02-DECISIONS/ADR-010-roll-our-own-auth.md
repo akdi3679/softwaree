@@ -208,3 +208,23 @@ Logs are append-only, hash-chained, and queryable by the customer (read-only) an
 ## Alternatives Considered
 
 **Keycloak, Auth0, Clerk, WorkOS, Supabase Auth, Ory.** All rejected: OAuth/OIDC-centric, weak device-identity story, per-MAU pricing, vendor lock-in. Our auth is built around device identity and project-scoped sessions.
+
+
+## Amendment 2026-12-30 (per ADR-025)
+- **Second factor in v1 = verified email code** (6 digits, HMAC-stored, 10 min,
+  5 attempts, single use, 3 per 15 min per email) **+ device-key proof**.
+  Customer TOTP/WebAuthn endpoints are removed; both deferred to v1.1
+  (DEVIATIONS §11). "Password-only accounts not permitted" still holds.
+- **Password policy:** ≥15 characters, no forced composition, leaked-password
+  rejection, paste allowed. Enforced client and Cloud.
+- **Sessions:** 15-minute JWT bound to the device session key (`cnf.jkt`).
+  Every call carries a DPoP proof (RFC 9449): signature, htm, htu, iat ±60 s,
+  single-use jti (`proof_ids`), access-token hash. New PC / new country /
+  90 days unseen → email code required.
+- **Endpoint deltas:** remove customer `mfa/enroll`; add
+  `POST /v1/accounts/verify-email`, `POST /v1/accounts/sessions/confirm`,
+  `GET /v1/devices`. Challenge/verify unchanged.
+- **Local storage:** `local_accounts` holds the Argon2id hash of the *local
+  unlock code* only. The account password hash never exists on the device.
+- **Staff:** `/ops` login requires password + email code (real verification,
+  not a boolean). Hardware keys Phase 7 (DEVIATIONS §10).
